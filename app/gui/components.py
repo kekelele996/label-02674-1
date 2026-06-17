@@ -451,6 +451,7 @@ class StepSplitPage(WizardPage):
     def __init__(self, parent):
         super().__init__(parent, "Step 4 / 执行拆分", "确认参数后开始拆分，并查看结果")
         self.summary_text = StringVar(value="等待上一步完成。")
+        self.output_dir = StringVar(value="")
         self.status_title = StringVar(value="等待开始")
         self.status_detail = StringVar(value="完成前三步后即可执行拆分。")
         self._build_content()
@@ -475,6 +476,43 @@ class StepSplitPage(WizardPage):
             justify="left",
         )
         summary_lbl.pack(fill=X, padx=12, pady=10)
+
+        output_card = tk.Frame(
+            self.content,
+            bg=SURFACE_BG,
+            highlightthickness=1,
+            highlightbackground=CARD_BORDER,
+            bd=0,
+        )
+        output_card.pack(fill=X, pady=(0, 10))
+
+        output_header = tk.Frame(output_card, bg=SURFACE_BG)
+        output_header.pack(fill=X, padx=12, pady=(10, 4))
+        output_title = tk.Label(
+            output_header,
+            text="输出目录",
+            bg=SURFACE_BG,
+            fg=TEXT,
+            font=(FONT_FAMILY, 10, "bold"),
+            anchor="w",
+        )
+        output_title.pack(side=LEFT)
+        output_hint = tk.Label(
+            output_header,
+            text="不选则默认为原文件同目录",
+            bg=SURFACE_BG,
+            fg=TEXT_MUTED,
+            font=(FONT_FAMILY, 9),
+            anchor="e",
+        )
+        output_hint.pack(side=RIGHT)
+
+        output_row = tk.Frame(output_card, bg=SURFACE_BG)
+        output_row.pack(fill=X, padx=12, pady=(0, 10))
+        self.output_entry = ttk.Entry(output_row, textvariable=self.output_dir, state="readonly", font=(FONT_FAMILY, 11))
+        self.output_entry.pack(side=LEFT, fill=X, expand=YES, padx=(0, 10))
+        self.output_browse_btn = ttk.Button(output_row, text="浏览目录", bootstyle="outline-primary", width=12, command=self._browse_output_dir)
+        self.output_browse_btn.pack(side=RIGHT)
 
         status_card = tk.Frame(self.content, bg="#F8FAFF", highlightthickness=1, highlightbackground=CARD_BORDER)
         status_card.pack(fill=X)
@@ -547,6 +585,25 @@ class StepSplitPage(WizardPage):
             f"请查看失败明细。输出目录：{output_dir}",
             tone="warning",
         )
+
+    def _browse_output_dir(self):
+        initial_dir = self.output_dir.get() or os.path.expanduser("~")
+        path = filedialog.askdirectory(
+            title="选择输出目录",
+            initialdir=initial_dir,
+        )
+        if path:
+            self.output_dir.set(path)
+
+    def get_output_dir(self) -> Optional[str]:
+        value = self.output_dir.get()
+        return value if value else None
+
+    def set_output_interactive(self, enabled: bool):
+        self.output_browse_btn.configure(state=NORMAL if enabled else DISABLED)
+
+    def clear_output_dir(self):
+        self.output_dir.set("")
 
     def set_error(self, error_msg: str):
         self.progress["value"] = 0
