@@ -98,7 +98,8 @@ class ExcelProcessor:
         file_path: str,
         sheet_name: str,
         column_name: str,
-        progress_callback: Optional[Callable[[int, int, str], None]] = None
+        progress_callback: Optional[Callable[[int, int, str], None]] = None,
+        output_dir: Optional[str] = None,
     ) -> SplitResult:
         """
         Split Excel file by column values
@@ -108,6 +109,8 @@ class ExcelProcessor:
             sheet_name: Name of the sheet to process
             column_name: Column to split by
             progress_callback: Optional callback for progress updates (current, total, message)
+            output_dir: Optional output directory path. Defaults to a "拆分后的文件" subdirectory
+                        next to the source file.
             
         Returns:
             SplitResult with output directory, counts and failures
@@ -135,10 +138,12 @@ class ExcelProcessor:
         if len(unique_values) == 0:
             raise ValueError("工作表中没有可处理的数据")
             
-        # Create output directory
-        file_dir = os.path.dirname(file_path)
-        output_dir = os.path.join(file_dir, "拆分后的文件")
-        os.makedirs(output_dir, exist_ok=True)
+        if output_dir:
+            final_output_dir = output_dir
+        else:
+            file_dir = os.path.dirname(file_path)
+            final_output_dir = os.path.join(file_dir, "拆分后的文件")
+        os.makedirs(final_output_dir, exist_ok=True)
         
         if progress_callback:
             progress_callback(15, 100, f"发现 {len(unique_values)} 个不同值...")
@@ -162,7 +167,7 @@ class ExcelProcessor:
             safe_filename = self._sanitize_filename(display_key)
             output_filename = self._make_unique_filename(safe_filename, used_filenames)
             used_filenames.add(output_filename)
-            output_path = os.path.join(output_dir, output_filename)
+            output_path = os.path.join(final_output_dir, output_filename)
             
             # Save to Excel
             try:
@@ -194,7 +199,7 @@ class ExcelProcessor:
                 progress_callback(100, 100, "处理完成!")
             
         return SplitResult(
-            output_dir=output_dir,
+            output_dir=final_output_dir,
             total_groups=total_files,
             created_files=created_files,
             failed=failed,
