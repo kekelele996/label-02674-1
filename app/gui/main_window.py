@@ -4,8 +4,10 @@
 Main Window - Wizard style Excel Splitter GUI.
 """
 
+import os
 import threading
 import tkinter as tk
+from typing import Optional
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -112,7 +114,7 @@ class ExcelSplitterApp(ttk.Window):
         self.page_file = StepFilePage(self.content_host, on_file_browse=self._on_file_selected)
         self.page_sheet = StepSheetPage(self.content_host, on_sheet_selected=self._on_sheet_selected)
         self.page_column = StepColumnPage(self.content_host, on_column_selected=self._on_column_selected)
-        self.page_split = StepSplitPage(self.content_host)
+        self.page_split = StepSplitPage(self.content_host, on_output_dir_browse=self._on_output_dir_changed)
 
         self.pages = [self.page_file, self.page_sheet, self.page_column, self.page_split]
         for page in self.pages:
@@ -283,10 +285,16 @@ class ExcelSplitterApp(ttk.Window):
         self._refresh_ui_state()
         self._go_to_step(3)
 
+    def _on_output_dir_changed(self):
+        pass
+
     def _prepare_split_summary(self):
         if self.current_file and self.current_sheet and self.current_column:
             self.page_split.set_summary(self.current_file, self.current_sheet, self.current_column)
-            self.page_split.set_status("准备完成", "点击“开始拆分”执行任务。", tone="info")
+            if not self.page_split.get_output_dir():
+                default_dir = os.path.join(os.path.dirname(self.current_file), "拆分后的文件")
+                self.page_split.set_output_dir(default_dir)
+            self.page_split.set_status("准备完成", "点击\u201c开始拆分\u201d执行任务。", tone="info")
 
     def _on_split_click(self):
         if not (self.current_file and self.current_sheet and self.current_column):
@@ -296,18 +304,19 @@ class ExcelSplitterApp(ttk.Window):
             return
         self.active_job_id += 1
         job_id = self.active_job_id
+        output_dir = self.page_split.get_output_dir()
         self.processing = True
         self.page_split.set_status("准备开始拆分", "任务已提交，正在后台处理。", tone="working")
         self._refresh_ui_state()
 
         thread = threading.Thread(
             target=self._do_split,
-            args=(self.current_file, self.current_sheet, self.current_column, job_id),
+            args=(self.current_file, self.current_sheet, self.current_column, job_id, output_dir),
             daemon=True,
         )
         thread.start()
 
-    def _do_split(self, file_path: str, sheet_name: str, column_name: str, job_id: int):
+    def _do_split(self, file_path: str, sheet_name: str, column_name: str, job_id: int, output_dir: Optional[str]):
         try:
             def on_progress(current, total, message):
                 self.after(0, lambda: self._on_job_progress(job_id, current, total, message))
@@ -317,6 +326,7 @@ class ExcelSplitterApp(ttk.Window):
                 sheet_name=sheet_name,
                 column_name=column_name,
                 progress_callback=on_progress,
+                output_dir=output_dir,
             )
             self.after(0, lambda: self._on_split_complete(job_id, result))
         except Exception as e:
@@ -391,6 +401,7 @@ class ExcelSplitterApp(ttk.Window):
         self.page_sheet.clear()
         self.page_column.clear()
         self.page_split.summary_text.set("等待上一步完成。")
+        self.page_split.set_output_dir("")
         self.page_split.progress["value"] = 0
         self.page_split.set_status("等待开始", "完成前三步后即可执行拆分。", tone="info")
         self._go_to_step(0, force=True)
