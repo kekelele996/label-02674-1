@@ -98,6 +98,7 @@ class ExcelProcessor:
         file_path: str,
         sheet_name: str,
         column_name: str,
+        output_dir: Optional[str] = None,
         progress_callback: Optional[Callable[[int, int, str], None]] = None
     ) -> SplitResult:
         """
@@ -107,6 +108,7 @@ class ExcelProcessor:
             file_path: Path to the Excel file
             sheet_name: Name of the sheet to process
             column_name: Column to split by
+            output_dir: Optional output directory. If None, uses the same directory as the source file.
             progress_callback: Optional callback for progress updates (current, total, message)
             
         Returns:
@@ -136,9 +138,12 @@ class ExcelProcessor:
             raise ValueError("工作表中没有可处理的数据")
             
         # Create output directory
-        file_dir = os.path.dirname(file_path)
-        output_dir = os.path.join(file_dir, "拆分后的文件")
-        os.makedirs(output_dir, exist_ok=True)
+        if output_dir:
+            output_dir_path = output_dir
+        else:
+            file_dir = os.path.dirname(file_path)
+            output_dir_path = os.path.join(file_dir, "拆分后的文件")
+        os.makedirs(output_dir_path, exist_ok=True)
         
         if progress_callback:
             progress_callback(15, 100, f"发现 {len(unique_values)} 个不同值...")
@@ -162,7 +167,7 @@ class ExcelProcessor:
             safe_filename = self._sanitize_filename(display_key)
             output_filename = self._make_unique_filename(safe_filename, used_filenames)
             used_filenames.add(output_filename)
-            output_path = os.path.join(output_dir, output_filename)
+            output_path = os.path.join(output_dir_path, output_filename)
             
             # Save to Excel
             try:
@@ -194,7 +199,7 @@ class ExcelProcessor:
                 progress_callback(100, 100, "处理完成!")
             
         return SplitResult(
-            output_dir=output_dir,
+            output_dir=output_dir_path,
             total_groups=total_files,
             created_files=created_files,
             failed=failed,

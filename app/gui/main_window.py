@@ -6,6 +6,7 @@ Main Window - Wizard style Excel Splitter GUI.
 
 import threading
 import tkinter as tk
+from typing import Optional
 
 import ttkbootstrap as ttk
 from ttkbootstrap.constants import *
@@ -205,6 +206,7 @@ class ExcelSplitterApp(ttk.Window):
         self.page_column.combo.configure(
             state="readonly" if (self.page_column.columns and not self.processing) else DISABLED
         )
+        self.page_split.set_output_interactive(not self.processing)
 
     def _reset_from_file(self):
         self.current_sheet = None
@@ -300,14 +302,16 @@ class ExcelSplitterApp(ttk.Window):
         self.page_split.set_status("准备开始拆分", "任务已提交，正在后台处理。", tone="working")
         self._refresh_ui_state()
 
+        output_dir = self.page_split.get_output_dir()
+
         thread = threading.Thread(
             target=self._do_split,
-            args=(self.current_file, self.current_sheet, self.current_column, job_id),
+            args=(self.current_file, self.current_sheet, self.current_column, output_dir, job_id),
             daemon=True,
         )
         thread.start()
 
-    def _do_split(self, file_path: str, sheet_name: str, column_name: str, job_id: int):
+    def _do_split(self, file_path: str, sheet_name: str, column_name: str, output_dir: Optional[str], job_id: int):
         try:
             def on_progress(current, total, message):
                 self.after(0, lambda: self._on_job_progress(job_id, current, total, message))
@@ -316,6 +320,7 @@ class ExcelSplitterApp(ttk.Window):
                 file_path=file_path,
                 sheet_name=sheet_name,
                 column_name=column_name,
+                output_dir=output_dir,
                 progress_callback=on_progress,
             )
             self.after(0, lambda: self._on_split_complete(job_id, result))
@@ -391,6 +396,7 @@ class ExcelSplitterApp(ttk.Window):
         self.page_sheet.clear()
         self.page_column.clear()
         self.page_split.summary_text.set("等待上一步完成。")
+        self.page_split.output_dir.set("")
         self.page_split.progress["value"] = 0
         self.page_split.set_status("等待开始", "完成前三步后即可执行拆分。", tone="info")
         self._go_to_step(0, force=True)
